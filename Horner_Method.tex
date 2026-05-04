@@ -1,0 +1,1027 @@
+\documentclass[12pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath, amssymb, amsthm}
+\usepackage{mathtools}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{hyperref}
+
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{6pt}
+
+\lstset{
+    language=Matlab,
+    basicstyle=\ttfamily\small,
+    keywordstyle=\color{blue},
+    commentstyle=\color{gray},
+    stringstyle=\color{red!70!black},
+    numbers=left,
+    numberstyle=\tiny\color{gray},
+    stepnumber=1,
+    frame=single,
+    breaklines=true,
+    showstringspaces=false
+}
+
+\title{Horner's Method, Newton's Method, and Polynomial Root Finding}
+\author{Biajid Ejaj Chowdhury}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section{The Big Picture}
+
+Suppose we have a polynomial
+\[
+    P(x)=a_0+a_1x+a_2x^2+\cdots+a_nx^n.
+\]
+Our goal is to understand how to find roots of this polynomial numerically.
+A number $r$ is called a root if
+\[
+    P(r)=0.
+\]
+
+\noindent There are exact formulas for solving polynomial equations of degree $1$, $2$, $3$, and $4$.
+However, Abel and Ruffini showed that, in general, there is no formula using radicals for solving all polynomial equations of degree $5$ or higher. Therefore, for higher degree polynomials, we usually use numerical methods.
+
+\vspace{0.5cm}
+\noindent To find all the real roots of a polynomial, our plan is:
+\begin{enumerate}
+    \item Use a root-finding method such as Newton's method to approximate one root $r$.
+    \item Use Horner's method to evaluate $P(r)$ efficiently.
+    \item Use Horner's method again to deflate the polynomial, meaning we divide $P(x)$ by $(x-r)$.
+    \item Repeat the process on the smaller polynomial.
+\end{enumerate}
+
+\noindent However, before proceeding, we need to review some fundamental concepts.
+\section{Descartes' Rule of Signs}
+
+Descartes' Rule of Signs gives information about the possible number of positive real roots.
+Suppose the coefficients of
+\[
+    P(x)=a_nx^n+a_{n-1}x^{n-1}+\cdots+a_1x+a_0
+\]
+are written in descending powers of $x$.
+If there are $N$ sign changes in the coefficient list, then the number $K$ of positive real roots satisfies
+\[
+    K\leq N,
+\]
+and
+\[
+    N-K \text{ is even.}
+\]
+
+\noindent For example, if there are $3$ sign changes, then the polynomial may have $3$ positive real roots or $1$ positive real root.
+
+\vspace{0.25cm}
+\noindent However, this theorem does not directly give any root. It only gives useful information about how many positive real roots are possible.
+
+\section{Cauchy's Root Bound}
+
+Before applying a numerical method, it helps to know where the roots can be located.
+Cauchy's root bound gives a disk in the complex plane that contains all roots of the polynomial.
+
+\vspace{0.25cm}
+\noindent As again, write the polynomial in descending order:
+\[
+    P(x)=a_nx^n+a_{n-1}x^{n-1}+\cdots+a_1x+a_0,
+    \qquad a_n\neq 0.
+\]
+Define
+\[
+    \gamma=\max_{0\leq k\leq n-1}\left|\frac{a_k}{a_n}\right|.
+\]
+Then every root $z$ of $P$ satisfies
+\[
+    |z|\leq 1+\gamma.
+\]
+
+\noindent So all roots lie inside the circle centered at the origin with radius
+\[
+    1+\gamma.
+\]
+
+\noindent This does not find the roots, but it tells us a region where the roots must live.
+
+\section{Newton's Method for Root Finding}
+
+Newton's method is used to approximate a root of
+\[
+    P(x)=0.
+\]
+Starting from an initial guess $x_0$, Newton's method produces the sequence
+\[
+    x_{m+1}=x_m-\frac{P(x_m)}{P'(x_m)}.
+\]
+
+\noindent If the initial guess is good and $P'(x_m)$ is not close to zero, then Newton's method can converge very quickly to a root.
+
+\subsection*{Important warning}
+
+Newton's method is powerful, but it is not magic. It can fail if:
+\begin{itemize}
+    \item the initial guess is bad,
+    \item $P'(x_m)$ is close to zero,
+    \item the iteration jumps away from the desired root,
+    \item the polynomial has repeated roots.
+\end{itemize}
+
+That is why Cauchy's bound, graphs, and good initial guesses are useful.
+
+\section{Naive Polynomial Evaluation (with Example)}
+
+Suppose we want to evaluate the polynomial
+\[
+P(x) = 2x^3 + 3x^2 + 4x + 5
+\]
+at $x = 2$.
+
+\subsection*{Naive Approach}
+
+We compute powers separately:
+\[
+\begin{aligned}
+x^2 &= 2^2 = 4,\\
+x^3 &= 2^3 = 8.
+\end{aligned}
+\]
+
+\noindent Then substitute:
+\[
+P(2) = 2(8) + 3(4) + 4(2) + 5 = 16 + 12 + 8 + 5 = 41.
+\]
+
+\noindent This works, but would not help the method we want to develop, and this naive approach is also computationally expensive for large $n$. So, let us now bring Horner's clever approach. 
+
+\subsection*{Rewriting the Polynomial}
+
+Now rewrite the same polynomial using Horner's nested form:
+\[
+P(x) = ((2x + 3)x + 4)x + 5.
+\]
+
+\noindent Now evaluate step by step at $x = 2$, and watch closely each step:
+\[
+\begin{aligned}
+\text{Step 1: } & b_3 = 2,\\
+\text{Step 2: } & b_2 = 3 + 2 \cdot 2 = 7,\\
+\text{Step 3: } & b_1 = 4 + 2 \cdot 7 = 18,\\
+\text{Step 4: } & b_0 = 5 + 2 \cdot 18 = 41.
+\end{aligned}
+\]
+
+So,
+\[
+P(2) = 41,
+\]
+Here, we used only repeated multiply-and-add steps.
+\section{Horner's Method: Value and Deflated Polynomial}
+
+Horner's method does two things at the same time:
+
+\begin{enumerate}
+    \item It evaluates $P(r)$.
+    \item It gives the quotient polynomial when $P(x)$ is divided by $(x-r)$.
+\end{enumerate}
+
+\noindent This second part is the hardest and most beautiful part.
+
+\subsection*{Example}
+
+Take
+\[
+P(x)=2x^3+3x^2+4x+5.
+\]
+
+\noindent We evaluate at $r=2$.
+
+\noindent The coefficients are
+\[
+2,\quad 3,\quad 4,\quad 5.
+\]
+
+\noindent Now apply Horner's method.
+
+\[
+\begin{array}{c|cccc}
+r=2 & 2 & 3 & 4 & 5 \\
+    &   & 4 & 14 & 36 \\
+\hline
+    & 2 & 7 & 18 & 41
+\end{array}
+\]
+
+\noindent Let us read this slowly.
+
+\noindent First bring down the leading coefficient:
+\[
+b_3 = 2.
+\]
+
+\noindent Multiply by $r=2$:
+\[
+2 \cdot 2 = 4.
+\]
+
+\noindet Add to the next coefficient:
+\[
+3+4=7.
+\]
+
+\noindent Now multiply again:
+\[
+7 \cdot 2 = 14.
+\]
+
+\noindent Add to the next coefficient:
+\[
+4+14=18.
+\]
+
+Multiply again:
+\[
+18 \cdot 2 = 36.
+\]
+
+Add to the final coefficient:
+\[
+5+36=41.
+\]
+
+So
+\[
+P(2)=41.
+\]
+
+\subsection*{Where is the quotient polynomial?}
+
+The bottom row was
+\[
+2,\quad 7,\quad 18,\quad 41.
+\]
+
+The last number is the remainder:
+\[
+41=P(2).
+\]
+
+The earlier numbers are the coefficients of the quotient polynomial:
+\[
+Q(x)=2x^2+7x+18.
+\]
+
+Therefore,
+\[
+P(x)=(x-2)Q(x)+41.
+\]
+
+That means
+\[
+2x^3+3x^2+4x+5
+=
+(x-2)(2x^2+7x+18)+41.
+\]
+
+Let us check:
+
+\[
+\begin{aligned}
+(x-2)(2x^2+7x+18)+41
+&=x(2x^2+7x+18)-2(2x^2+7x+18)+41\\
+&=2x^3+7x^2+18x-4x^2-14x-36+41\\
+&=2x^3+3x^2+4x+5.
+\end{aligned}
+\]
+
+So Horner's method does not only evaluate the polynomial—it also secretly performs division by $(x-r)$. To fully grasp this, we would have to revisit what we learned back in the middle school, but for now, it is enough to trust the process—it works!
+
+\subsection*{Remainder Theorem}
+
+Suppose
+\[
+P(x)=a_nx^n+a_{n-1}x^{n-1}+\cdots+a_1x+a_0.
+\]
+
+If we divide $P(x)$ by $(x-r)$, then we can write
+\[
+P(x)=(x-r)Q(x)+R.
+\]
+
+Since we divide by a degree-one polynomial, the remainder must be a constant.
+
+Now plug in $x=r$:
+\[
+P(r)=(r-r)Q(r)+R.
+\]
+
+So
+\[
+P(r)=R.
+\]
+
+This is the Remainder Theorem.
+
+Therefore, the remainder from division by $(x-r)$ is exactly the evaluated value $P(r)$.
+
+\subsection*{General Horner Table}
+
+For
+\[
+P(x)=a_nx^n+a_{n-1}x^{n-1}+\cdots+a_1x+a_0,
+\]
+Horner's method creates numbers
+\[
+b_n,b_{n-1},\dots,b_1,b_0
+\]
+using
+
+\[
+b_n=a_n,
+\]
+and
+\[
+b_k=a_k+rb_{k+1}, \qquad k=n-1,n-2,\dots,0.
+\]
+
+At the end,
+\[
+b_0=P(r).
+\]
+
+But also,
+\[
+Q(x)=b_nx^{n-1}+b_{n-1}x^{n-2}+\cdots+b_2x+b_1.
+\]
+
+So the quotient uses all the $b$'s except the last one.
+
+The last one,
+\[
+b_0,
+\]
+is the remainder.
+
+Therefore,
+\[
+P(x)=(x-r)Q(x)+b_0.
+\]
+
+\subsection*{Important Special Case: When $r$ is a Root}
+
+If $r$ is a root of $P(x)$, then
+\[
+P(r)=0.
+\]
+
+So the remainder is zero:
+\[
+b_0=0.
+\]
+
+Then
+\[
+P(x)=(x-r)Q(x).
+\]
+
+This is called deflation.
+
+We have reduced the degree of the polynomial by one.
+
+For example, if
+\[
+P(x)
+\]
+has degree $n$, then
+\[
+Q(x)
+\]
+has degree $n-1$.
+
+Now instead of solving the original polynomial, we can solve the smaller polynomial
+\[
+Q(x).
+\]
+
+\subsection*{Big Picture}
+
+Horner's method is not just a fast evaluation trick.
+
+It gives:
+
+\[
+\boxed{
+\text{last number} = P(r) = \text{remainder}
+}
+\]
+
+and
+
+\[
+\boxed{
+\text{previous numbers} = \text{coefficients of the quotient polynomial}
+}
+\]
+
+So when we apply Horner's method at $r$, we are really doing:
+
+\[
+P(x)=(x-r)Q(x)+P(r).
+\]
+
+That is why Horner's method is useful in Newton's method and root-finding.
+
+Once Newton's method finds a root $r$, Horner's method helps us divide out the factor $(x-r)$ and continue with a smaller polynomial.
+
+\section{MATLAB Code: Horner Evaluation}
+
+In MATLAB, it is common to store polynomial coefficients in descending powers.
+For example,
+\[
+    P(x)=2x^3-6x^2+2x-1
+\]
+is stored as
+\begin{lstlisting}
+a = [2 -6 2 -1];
+\end{lstlisting}
+
+Here is Horner's method for evaluating a polynomial.
+
+\begin{lstlisting}
+function y = horner_eval(a, x)
+    % a = coefficients in descending powers
+    % x = point where we evaluate the polynomial
+
+    n = length(a);
+    y = a(1);
+
+    for k = 2:n
+        y = y*x + a(k);
+    end
+end
+\end{lstlisting}
+
+This evaluates
+\[
+    P(x)
+\]
+efficiently in the order of $O(n)$.
+
+\section{MATLAB Code: Horner Deflation}
+
+At this point, do \textbf{not} think this is a new method.
+
+We are doing \textbf{exactly the same Horner process} from the previous section:
+\begin{itemize}
+    \item take the current term,
+    \item multiply it by $r$,
+    \item add it to the next coefficient.
+\end{itemize}
+
+\textbf{Please revisit the previous section} if needed and follow the table again:
+this is the same process that produced the sequence
+\[
+b_n, b_{n-1}, \dots, b_1, b_0.
+\]
+
+Now we are simply organizing those results in code.
+
+\subsection*{Key Interpretation}
+
+From Horner's method:
+\begin{itemize}
+    \item $b_0 = P(r)$ \quad (this is the remainder),
+    \item $b_n, b_{n-1}, \dots, b_1$ \quad are the coefficients of $Q(x)$.
+\end{itemize}
+
+
+\noindent Again, we are not doing anything new:
+we are just \textbf{capturing those values programmatically}. We first set the coefficent of $x^n$ as the leading coefficient of $Q(x)$ and the rest of the coefficient comes from multiplying perceived root r with the next term from the coefficients of $P(x)$ and adding it with the last calculated term from $Q$. It would only be clear to us once we do it by hand, and remember our middle school teacher!
+
+\subsection*{MATLAB Implementation}
+
+\begin{lstlisting}
+function [q, rem] = horner_deflate(a, r)
+    % a   = coefficients of P(x) in descending powers
+    % r   = evaluation point (root or approximation)
+    % q   = coefficients of quotient Q(x)
+    % rem = remainder = P(r)
+
+    n = length(a);
+    q = zeros(1, n-1);
+
+    % This is b_n = a_n (start of Horner)
+    q(1) = a(1);
+
+    % Repeat: multiply by r, add next coefficient
+    for k = 2:n-1
+        q(k) = a(k) + r*q(k-1);
+    end
+
+    % Final Horner step → this is b_0 = P(r)
+    rem = a(n) + r*q(n-1);
+end
+\end{lstlisting}
+
+
+
+\subsection*{Important Note}
+
+If $r$ is a root, then
+\[
+P(r) = 0,
+\]
+so \texttt{rem} will be zero (or very close in floating point).
+
+In that case,
+\[
+P(x) = (x - r)Q(x),
+\]
+and we have successfully \textbf{deflated the polynomial}.
+
+\section{Newton--Horner Method }
+
+We already know how to compute:
+\begin{itemize}
+    \item $P(r)$ using Horner's method,
+    \item the quotient polynomial $Q(x)$ from the same process.
+\end{itemize}
+
+Now comes the key idea. Recall from the previous section (see the Horner table) that dividing $P(x)$ by $(x - r)$ gives
+\[
+P(x) = (x - r)\,Q(x) + P(r).
+\]
+
+Differentiate both sides:
+\[
+P'(x) = Q(x) + (x - r)Q'(x).
+\]
+
+Now evaluate at $x = r$:
+\[
+P'(r) = Q(r) + (r - r)Q'(r) = Q(r).
+\]
+
+\[
+\boxed{
+P'(r) = Q(r)
+}
+\]
+
+So the derivative at $r$ is obtained by evaluating the quotient polynomial $Q(x)$ at $r$. This is exactly what we observed in the Horner table: after constructing $Q(x)$ using the same multiply-and-add process, applying Horner again at $r$ gives $P'(r)$.
+So we do \textbf{not} need to differentiate the polynomial.
+
+
+\subsection*{MATLAB Implementation}
+
+\begin{lstlisting}
+function [p, dp, q] = horner_all(a, r)
+    % a  = coefficients of P(x)
+    % r  = evaluation point
+    % p  = P(r)
+    % dp = P'(r)
+    % q  = coefficients of Q(x)
+
+    % First Horner: get Q and P(r)
+    [q, p] = horner_deflate(a, r);
+
+    % Second Horner: evaluate Q at r → gives derivative
+    dp = horner_eval(q, r);
+end
+\end{lstlisting}
+
+\subsection*{Newton's Method Using Horner}
+
+Newton iteration:
+\[
+r_{k+1} = r_k - \frac{P(r_k)}{P'(r_k)}.
+\]
+
+Now both values come from Horner:
+
+\begin{lstlisting}
+function r = newton_horner(a, r0, tol, max_iter)
+
+    r = r0;
+
+    for k = 1:max_iter
+
+        [p, dp, ~] = horner_all(a, r);
+
+        if abs(dp) < 1e-12
+            error('Derivative too small');
+        end
+
+        r_new = r - p/dp;
+
+        if abs(r_new - r) < tol
+            r = r_new;
+            return;
+        end
+
+        r = r_new;
+    end
+end
+\end{lstlisting}
+
+\subsection*{Final Memory Rule}
+
+\[
+\boxed{
+\text{Horner once → } P(r) \text{ and } Q(x)
+}
+\]
+
+\[
+\boxed{
+\text{Horner again on } Q(x) \rightarrow P'(r)
+}
+\]
+
+Same process. No new idea.
+
+
+
+
+
+
+
+\section{Full Example}
+
+Consider
+\[
+    P(x)=x^3-6x^2+11x-6.
+\]
+This polynomial factors as
+\[
+    P(x)=(x-1)(x-2)(x-3).
+\]
+So the roots are
+\[
+    1,2,3.
+\]
+
+In MATLAB, write
+\begin{lstlisting}
+a = [1 -6 11 -6];
+\end{lstlisting}
+
+Now use Newton's method to find one root.
+
+\begin{lstlisting}
+a = [1 -6 11 -6];
+
+x0 = 0.5;
+tol = 1e-10;
+maxIter = 50;
+
+r = newton_horner(a, x0, tol, maxIter);
+\end{lstlisting}
+
+This should give a root close to
+\[
+    r=1.
+\]
+
+Now deflate the polynomial.
+
+\begin{lstlisting}
+[q, rem] = horner_deflate(a, r);
+\end{lstlisting}
+
+Since
+\[
+    P(x)=x^3-6x^2+11x-6
+\]
+and
+\[
+    r=1,
+\]
+we divide by
+\[
+    x-1.
+\]
+The quotient is
+\[
+    Q(x)=x^2-5x+6.
+\]
+So MATLAB should give
+\begin{lstlisting}
+q = [1 -5 6]
+rem = 0
+\end{lstlisting}
+up to tiny numerical error.
+
+Now solve the smaller polynomial
+\[
+    Q(x)=x^2-5x+6.
+\]
+Again use Newton's method.
+
+\begin{lstlisting}
+r2 = newton_horner(q, 1.5, tol, maxIter);
+[q2, rem2] = horner_deflate(q, r2);
+\end{lstlisting}
+
+This should give
+\[
+    r_2=2.
+\]
+After deflating again, we get
+\[
+    Q_2(x)=x-3.
+\]
+So the final root is
+\[
+    r_3=3.
+\]
+
+\section{Walkthrough for a General Cubic}
+
+Let
+\[
+    P(x)=ax^3+bx^2+cx+d.
+\]
+Suppose $r$ is a root or approximate root.
+We divide by
+\[
+    x-r.
+\]
+
+Using Horner's method:
+\[
+\begin{array}{c|cccc}
+    r & a & b & c & d \\
+      &   & ar & r(b+ar) & r(c+r(b+ar)) \\
+\hline
+      & a & b+ar & c+r(b+ar) & d+r(c+r(b+ar))
+\end{array}
+\]
+
+Therefore the quotient coefficients are
+\[
+    a, \qquad b+ar, \qquad c+r(b+ar),
+\]
+and the remainder is
+\[
+    d+r\bigl(c+r(b+ar)\bigr).
+\]
+
+So
+\[
+    Q(x)=ax^2+(b+ar)x+\bigl(c+r(b+ar)\bigr).
+\]
+
+The remainder is
+\[
+    P(r)=d+r\bigl(c+r(b+ar)\bigr).
+\]
+
+If $r$ is an exact root, then
+\[
+    P(r)=0.
+\]
+
+\section{Complete MATLAB Implementation and Driver}
+
+We now organize everything into reusable functions, and then write a
+driver program to show how to use them. We request the reader to make a new folder on the computer named Horner, and add each of the following code as seperate file.
+
+\subsection*{1. Horner Evaluation Function}
+
+\begin{lstlisting}
+function p = horner_eval(a, r)
+    % Evaluate P(r) using Horner's method
+    % a = coefficients (descending order)
+
+    n = length(a);
+    p = a(1);
+
+    for k = 2:n
+        p = a(k) + r*p;
+    end
+end
+\end{lstlisting}
+
+\subsection*{2. Horner Deflation Function}
+
+\begin{lstlisting}
+function [q, rem] = horner_deflate(a, r)
+    % Divide P(x) by (x - r) using Horner
+    % q = coefficients of Q(x)
+    % rem = P(r)
+
+    n = length(a);
+    q = zeros(1, n-1);
+
+    q(1) = a(1);
+
+    for k = 2:n-1
+        q(k) = a(k) + r*q(k-1);
+    end
+
+    rem = a(n) + r*q(n-1);
+end
+\end{lstlisting}
+
+\subsection*{3. Newton Using Horner}
+
+\begin{lstlisting}
+function r = newton_horner(a, r0, tol, max_iter)
+
+    r = r0;
+
+    for k = 1:max_iter
+
+        % First Horner → get Q and P(r)
+        [q, p] = horner_deflate(a, r);
+
+        % Second Horner → derivative = Q(r)
+        dp = horner_eval(q, r);
+
+        if abs(dp) < 1e-12
+            error('Derivative too small');
+        end
+
+        r_new = r - p/dp;
+
+        if abs(r_new - r) < tol
+            r = r_new;
+            return;
+        end
+
+        r = r_new;
+    end
+end
+\end{lstlisting}
+
+\subsection*{4. Function: Find All Roots}
+
+We now write a function that takes a polynomial and returns all its roots,
+using the previously defined functions:
+\begin{itemize}
+    \item \texttt{newton\_horner}
+    \item \texttt{horner\_deflate}
+\end{itemize}
+
+\begin{lstlisting}
+function roots_found = find_all_roots(a, tol, maxIter)
+
+    roots_found = [];
+
+    while length(a) > 2
+
+        % Choose an initial guess (can be improved later)
+        x0 = 0.5;
+
+        % Step 1: find one root
+        r = newton_horner(a, x0, tol, maxIter);
+
+        % Step 2: store the root
+        roots_found = [roots_found r];
+
+        % Step 3: deflate polynomial
+        [a, rem] = horner_deflate(a, r);
+
+        fprintf('Root found: %.12f\n', r);
+        fprintf('Remainder: %.12e\n', rem);
+        fprintf('New polynomial: ');
+        disp(a);
+    end
+
+    % Final linear polynomial
+    last_root = -a(2)/a(1);
+    roots_found = [roots_found last_root];
+end
+\end{lstlisting}
+
+\subsection*{5. Driver Program (How to Use It)}
+
+Now the user only needs to call one function.
+
+\begin{lstlisting}
+clear; clc;
+
+% Example:
+% P(x) = x^3 - 6x^2 + 11x - 6
+a = [1 -6 11 -6];
+
+tol = 1e-10;
+maxIter = 50;
+
+roots = find_all_roots(a, tol, maxIter);
+
+disp('All roots found:');
+disp(roots);
+\end{lstlisting}
+
+
+
+\subsection*{How to Read This Driver}
+
+Each loop does:
+
+\begin{enumerate}
+    \item Use Newton--Horner to find one root $r$
+    \item Store the root
+    \item Use Horner again to divide by $(x - r)$
+    \item Continue with a smaller polynomial
+\end{enumerate}
+
+\subsection*{Expected Output for This Example}
+
+For
+\[
+P(x) = x^3 - 6x^2 + 11x - 6,
+\]
+the roots are:
+\[
+1, \quad 2, \quad 3.
+\]
+
+\subsection*{Final Big Picture}
+
+\[
+\boxed{
+\text{Newton finds a root} \;\rightarrow\;
+\text{Horner removes it} \;\rightarrow\;
+\text{Repeat}
+}
+\]
+
+This is how polynomial root-finding is done in practice.
+
+
+
+
+
+\section{Main Memory Points}
+
+\begin{enumerate}
+    \item Newton's method finds a root numerically:
+    \[
+        x_{m+1}=x_m-\frac{P(x_m)}{P'(x_m)}.
+    \]
+
+    \item Horner's method evaluates a polynomial efficiently.
+
+    \item Horner's method also performs synthetic division.
+
+    \item If $r$ is a root, then
+    \[
+        P(x)=(x-r)Q(x).
+    \]
+
+    \item The remainder from dividing $P(x)$ by $(x-r)$ is
+    \[
+        P(r).
+    \]
+
+    \item After finding one root, deflate the polynomial and solve the smaller one.
+
+    \item Repeating this process can help find all roots, but numerical errors can accumulate.
+\end{enumerate}
+
+\section{Final Intuition}
+
+Horner's method is not just a trick for evaluating polynomials.
+It is also the bridge between root finding and polynomial deflation.
+
+Newton's method says:
+\[
+    \text{Give me a function and I will try to find a root.}
+\]
+
+Horner's method says:
+\[
+    \text{Give me a polynomial and I will evaluate it fast.}
+\]
+
+Synthetic division says:
+\[
+    \text{Once you know one root, I will reduce the polynomial by one degree.}
+\]
+
+Together, they give a practical numerical strategy:
+\[
+    \boxed{\text{Find one root, divide it out, then repeat.}}
+\]
+
+
+\section*{References}
+
+\begin{itemize}
+
+\item Laurene V. Fausett, 
+\textit{Applied Numerical Analysis Using MATLAB}, 2nd Edition.  
+Prentice Hall, 2008.
+
+\item Wen Shen, 
+\textit{Numerical Computing Lecture (Roots of Polynomials; Horner’s Algorithm)}.  
+Available at: \\
+\url{https://youtu.be/fuRoaJ6XxAg?si=rYtz0zhNupnKCFm7}
+
+\end{itemize}
+\end{document}
